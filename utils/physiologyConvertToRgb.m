@@ -1,4 +1,4 @@
-function rgb = physiologyConvertToRgb(scalarField, intensityImage, maskIn, mn, mx, whiteUse, cMap, bipolar, intensityMin, intensityMax)
+function rgb = physiologyConvertToRgb(scalarField, intensityImage, maskIn, mn, mx, whiteUse, cMap, bipolar, intensityMin, intensityMax, intensityScaled)
 %PHYSIOLOGYCONVERTTORGB  Colour-encode a scalar physiology field using HSV.
 %
 %   rgb = physiologyConvertToRgb(scalarField, intensityImage, maskIn, ...
@@ -52,6 +52,10 @@ function rgb = physiologyConvertToRgb(scalarField, intensityImage, maskIn, mn, m
 %                   (effectively ignoring any caller-specified range,
 %                   which is why the RatioRgb panel's Intensity Min/Max
 %                   fields never had any visible effect).
+%   intensityScaled – (optional) logical, default false. true = intensityImage
+%                   is already in [0,1] on one scale for the whole stack, so
+%                   the per-plane mat2gray is skipped and brightness can be
+%                   compared across sections and frames.
 %
 % OUTPUT
 %   rgb – [nY nX nC nZ nT 3] uint8; colour-coded image.
@@ -68,6 +72,9 @@ end
 if intensityMin >= intensityMax
     intensityMin = 0;
     intensityMax = 1;
+end
+if nargin < 11 || isempty(intensityScaled)
+    intensityScaled = false;
 end
 
 [nY, nX, nC, nZ, nT] = size(scalarField);
@@ -92,7 +99,13 @@ for iT = 1:nT
             hsvIm = rgb2hsv(ind2rgb(uint8(255 .* im), cMap));
 
             % ---- value channel from intensity image ---------------------
-            V = imadjust(im2single(mat2gray(double(img))), [intensityMin intensityMax]);
+            if intensityScaled
+                V = single(img);       % already [0,1], one scale for the stack
+                V(~isfinite(V)) = 0;
+            else
+                V = im2single(mat2gray(double(img)));
+            end
+            V = imadjust(V, [intensityMin intensityMax]);
             V(~msk) = 0;
 
             % ---- compose HSV --------------------------------------------

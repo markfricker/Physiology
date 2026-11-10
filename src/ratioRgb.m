@@ -37,6 +37,9 @@ function [ratioRgb, oxdRgb, ehRgb] = ...
 %                                       point, [0,1] (default 0)
 %                     p.intensityMax  – upper brightness-channel stretch
 %                                       point, [0,1] (default 1)
+%                     p.intensityScaled – true: intensityImage is already
+%                                       [0,1] on one scale for the stack
+%                                       (default false: per-plane mat2gray)
 %
 % OUTPUTS
 %   ratioRgb – [nY nX nC nZ nT 3] uint8; colour-coded ratio image.
@@ -65,6 +68,7 @@ whiteUse = logical(sf(p, 'whiteUse', true));
 % intensityImage.
 intensityMin = sf(p, 'intensityMin', 0);
 intensityMax = sf(p, 'intensityMax', 1);
+intensityScaled = logical(sf(p, 'intensityScaled', false));
 
 % ---- colourmaps ---------------------------------------------------------
 % A diverging map (e.g. 'D7') visually centres its neutral/white point at
@@ -83,12 +87,12 @@ end
 
 % ---- ratio RGB ----------------------------------------------------------
 ratioRgb = physiologyConvertToRgb(ratioIn, intensityImage, maskIn, ...
-    ratioMin, ratioMax, whiteUse, cMapSeq, [], intensityMin, intensityMax);
+    ratioMin, ratioMax, whiteUse, cMapSeq, [], intensityMin, intensityMax, intensityScaled);
 
 % ---- OxD RGB (OxD ∈ [0,1] always unipolar) -----------------------------
 if ~isempty(oxdIn)
     oxdRgb = physiologyConvertToRgb(oxdIn, intensityImage, maskIn, ...
-        0, 1, whiteUse, cMapSeq, [], intensityMin, intensityMax);
+        0, 1, whiteUse, cMapSeq, [], intensityMin, intensityMax, intensityScaled);
 else
     oxdRgb = [];
 end
@@ -99,7 +103,7 @@ end
 % whiteUse's white-background mode isn't overridden by the sign of ehMin.
 if ~isempty(ehIn)
     ehRgb = physiologyConvertToRgb(ehIn, intensityImage, maskIn, ...
-        ehMin, ehMax, whiteUse, cMapDiv, false, intensityMin, intensityMax);
+        ehMin, ehMax, whiteUse, cMapDiv, false, intensityMin, intensityMax, intensityScaled);
 else
     ehRgb = [];
 end
