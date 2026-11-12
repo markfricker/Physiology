@@ -14,7 +14,7 @@ function rgb = physiologyConvertToRgb(scalarField, intensityImage, maskIn, mn, m
 %   Hue   : scalar field rescaled to [mn, mx] → index into cMap.
 %   Saturation and Value: depend on whiteUse flag:
 %     whiteUse = true, mn >= 0 (unipolar, e.g. dF/F, CV, recovery):
-%       S = sqrt(V_image)   (full saturation at bright pixels, white at dim)
+%       S = V_image         (full saturation at bright pixels, white at dim)
 %       V = 1               (always bright)
 %     whiteUse = true, mn < 0 (bipolar, e.g. ΔF/F with negative dips):
 %       S = 1               (always saturated)
@@ -114,8 +114,13 @@ for iT = 1:nT
                     % bipolar (e.g. ΔF/F with baseline negative): dark bg
                     hsvIm(:,:,3) = sqrt(V) * 0.625 + 0.375;
                 else
-                    % unipolar (e.g. dF/F ≥ 0, CV, recovery): white bg
-                    hsvIm(:,:,2) = sqrt(V);
+                    % unipolar (e.g. dF/F ≥ 0, CV, recovery): white bg.
+                    % Saturation linear in intensity: sqrt(V) (the gamma the
+                    % black-background mode uses for brightness) painted dim
+                    % background pixels in clearly visible pastel colours
+                    % whenever the noise-floor mask let them through (e.g.
+                    % no Background ROI measured).
+                    hsvIm(:,:,2) = V;
                     hsvIm(:,:,3) = ones(nY, nX, 'single');
                 end
             else

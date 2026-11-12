@@ -6,7 +6,7 @@ classdef testPhysiologyConvertToRgb < matlab.unittest.TestCase
 %
 % COVERAGE
 %   Black background: S = 1, V = sqrt(I)                             — 1 test
-%   White background: V = 1, S = sqrt(I)                             — 1 test
+%   White background: V = 1, S = I                                   — 1 test
 %   intensityScaled: brightness comparable across sections; the
 %     default still rescales each plane                              — 1 test
 
@@ -47,7 +47,7 @@ classdef testPhysiologyConvertToRgb < matlab.unittest.TestCase
             rgb = physiologyConvertToRgb(S, I, M, 0, 1, true, c, false, 0, 1, true);
             h = tc.hsvAt(rgb, 1);
             tc.verifyEqual(h(3), 1, 'AbsTol', 0.02);
-            tc.verifyEqual(h(2), sqrt(0.25), 'AbsTol', 0.02);
+            tc.verifyEqual(h(2), 0.25, 'AbsTol', 0.02);   % linear: dim pixels fade to white
         end
 
         function testScaledKeepsBrightnessAcrossSections(tc)
