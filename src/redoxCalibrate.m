@@ -10,11 +10,13 @@ function [oxdSeries, ehSeries] = redoxCalibrate(ratioIn, p)
 % STEP 1 — Normalisation to oxidised fraction (OxD)
 %   OxD = (R − Rmin) / [delta × (Rmax − R) + (R − Rmin)]
 %
-%   where delta (iFactor) is the instrument factor:
-%     delta = (F_ex1_ox / F_ex2_ox) / (F_ex1_red / F_ex2_red)
-%   accounting for the fluorescence intensities at the fully-reduced and
-%   fully-oxidised probe endpoints.  OxD = 0 → fully reduced; OxD = 1 →
-%   fully oxidised.
+%   where delta (iFactor) is the instrument factor: the intensity of the
+%   fully-oxidised probe in the DENOMINATOR channel relative to that of the
+%   fully-reduced probe,
+%     delta = F_den_ox / F_den_red
+%   (Schwarzländer et al. 2008). It corrects for the probe's brightness in
+%   the denominator channel changing between the two endpoints.
+%   OxD = 0 → fully reduced; OxD = 1 → fully oxidised.
 %
 % STEP 2 — Nernst equation to reduction potential (mV)
 %   E_hh = E0' − (RT/nF) × ln[(1 − OxD) / OxD]
