@@ -9,8 +9,12 @@ function [label, postMax] = ratioGmmClassify(model, num, den, mask, posteriorMin
 % model fitted over a range of frames classifies every frame, so the
 % fraction of pixels in each population can be followed over time.
 %
+% A merged model (ratioGmmMerge) is classified with its original
+% components; their posteriors are summed over each group and the pixel
+% gets the group with the largest total.
+%
 % INPUTS
-%   model        - output of ratioGmmFit.
+%   model        - output of ratioGmmFit or ratioGmmMerge.
 %   num, den     - background-corrected intensities, equal size (any
 %                  dimensions, e.g. [Y X 1 Z T]).
 %   mask         - optional logical of the same size (or [] = all): pixels
@@ -43,6 +47,12 @@ if ~isempty(mask)
 end
 idx = find(valid);
 
+groupOf = [];
+if isfield(model, 'components')      % merged: classify by groups of components
+    groupOf = model.groupOf(:);
+    model = model.components;
+end
+
 % precompute the components' Cholesky factors
 k = model.k;
 Rc = cell(k, 1);
@@ -66,8 +76,18 @@ for s = 1:chunk:numel(idx)
         z = (X - model.mu(c, :)) / Rc{c};
         L(:, c) = logNorm(c) - 0.5 * sum(z .^ 2, 2);
     end
-    [mx, best] = max(L, [], 2);
-    pm = 1 ./ sum(exp(L - mx), 2);      % posterior of the best component
+    if isempty(groupOf)
+        [mx, best] = max(L, [], 2);
+        pm = 1 ./ sum(exp(L - mx), 2);      % posterior of the best component
+    else
+        P = exp(L - max(L, [], 2));
+        P = P ./ sum(P, 2);                 % component posteriors
+        G = zeros(numel(ii), max(groupOf));
+        for c = 1:k
+            G(:, groupOf(c)) = G(:, groupOf(c)) + P(:, c);
+        end
+        [pm, best] = max(G, [], 2);         % group posterior
+    end
     best(pm < posteriorMin) = 0;
     label(ii) = uint8(best);
     postMax(ii) = single(pm);

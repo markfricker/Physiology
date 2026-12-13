@@ -167,6 +167,52 @@ classdef testRatioGmm < matlab.unittest.TestCase
             tc.verifyLessThan(max(r(amb)), 1.4);
         end
 
+        function mergeJoinsSameRatioSplitByBrightness(tc)
+            % ratio 1 at two brightnesses (one population split in two)
+            % and ratio 3: k = 3 fit, merge at 5% -> 2 populations
+            [num, den, cls] = testRatioGmm.populations(6e4, [1 1 3], [1 1 1], [100 1500 400], 0.05, 4);
+            m = ratioGmmFit(num, den, struct('k', 3));
+            tc.verifyEqual(m.ratio(1:2), [1; 1], 'RelTol', 0.02);
+            g = ratioGmmMerge(m, 0.05);
+            tc.verifyEqual(g.k, 2);
+            tc.verifyEqual(g.kFit, 3);
+            tc.verifyEqual(g.groupOf, [1; 1; 2]);
+            tc.verifyEqual(g.ratio, [1; 3], 'RelTol', 0.02);
+            tc.verifyEqual(g.weight, [2/3; 1/3], 'AbsTol', 0.01);
+            tc.verifyEqual(sum(g.weight), 1, 'AbsTol', 1e-12);
+            % moment matching: the group mean is the weighted mean of its
+            % components, and its covariance contains their spread
+            w = m.weight(1:2) / sum(m.weight(1:2));
+            tc.verifyEqual(g.mu(1, :), w' * m.mu(1:2, :), 'AbsTol', 1e-12);
+            tc.verifyGreaterThan(g.Sigma(2, 2, 1), max(m.Sigma(2, 2, 1:2)));
+            tc.verifyEqual(g.logL, m.logL);
+            tc.verifyEqual(g.mu(2, :), m.mu(3, :), 'AbsTol', 1e-12);   % untouched
+            % pixels: the two dim/bright classes become group 1
+            L = ratioGmmClassify(g, num, den);
+            tc.verifyEqual(mean(double(L) == 1 + (cls == 3)), 1, 'AbsTol', 1e-3);
+            % ellipses of the group
+            E = ratioGmmEllipse(g, 1);
+            tc.verifySize(E, [2 1]);
+        end
+
+        function mergeToleranceZeroAndChaining(tc)
+            [num, den] = testRatioGmm.populations(3e4, [1 1.04 1.08 2], [1 1 1 1], [], 0.01, 5);
+            m = ratioGmmFit(num, den, struct('k', 4));
+            g0 = ratioGmmMerge(m, 0);
+            tc.verifyEqual(g0.k, 4);
+            tc.verifyEqual(g0.ratio, m.ratio, 'RelTol', 1e-12);
+            % 1, 1.04, 1.08 differ by ~4% step to step: chained into one
+            g = ratioGmmMerge(m, 0.05);
+            tc.verifyEqual(g.groupOf, [1; 1; 1; 2]);
+            tc.verifyError(@() ratioGmmMerge(g, 0.05), 'ratioGmmMerge:merged');
+            tc.verifyError(@() ratioGmmMerge(m, -1), 'ratioGmmMerge:tolerance');
+            % posterior threshold acts on the group posterior: a pixel
+            % between populations 1 and 2 of the group is not ambiguous
+            [~, pm] = ratioGmmClassify(g, num, den);
+            [~, pm0] = ratioGmmClassify(m, num, den);
+            tc.verifyGreaterThanOrEqual(min(pm - pm0), -1e-6);
+        end
+
         function ellipsesAtMahalanobisRadius(tc)
             [num, den] = testRatioGmm.populations(2e4, [0.5 2], [0.5 0.5], [], 0.1);
             m = ratioGmmFit(num, den, struct('k', 2));
